@@ -64,8 +64,37 @@ bitbake-layers add-layer ../layers/meta-openembedded/meta-oe
 bitbake-layers add-layer ../layers/meta-openembedded/meta-python
 bitbake-layers add-layer ../layers/meta-openembedded/meta-networking
 bitbake-layers add-layer ../layers/meta-raspberrypi
+bitbake core-image-base --runall=fetch
+```
 
-# ビルドと書き込み（/dev/sdX は lsblk で必ず確認）
+## ビルドと書き込み（/dev/sdX は lsblk で必ず確認）
+
+- ビルドに必要なソースをダウンロードだけ実施
+
+```bash
+bitbake core-image-base --runall=fetch
+```
+
+- ビルド
+
+```bash
 bitbake core-image-base
-sudo bmaptool copy tmp/deploy/images/raspberrypi4-64/core-image-base-raspberrypi4-64.rootfs.wic.bz2 /dev/sdX
+```
+
+- 成果物の出力パス
+  ビルド後のイメージファイルや bmap ファイルの保存場所（例: build-rpi/tmp/deploy/images/raspberrypi4-64/）
+
+## SDカード書き込み
+
+- すでに書き込みデータがある場合
+
+```bash
+sudo umount /dev/sdb1
+sudo umount /dev/sdb2
+```
+
+- bmaptool で書き込み
+
+```bash
+sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-base-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
 ```

@@ -1,3 +1,6 @@
+# secret files
+.secrets/
+
 # yocto
 layers/
 
@@ -9,3 +12,4 @@ build-rpi/downloads/
 build-rpi/sstate-cache/
 build-rpi/tmp/
 build-rpi/bitbake-cookerdaemon.log
+
