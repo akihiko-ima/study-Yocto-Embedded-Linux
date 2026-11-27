@@ -1,0 +1,11 @@
+# yocto
+layers/
+
+# yocto artifacts
+build-rpi/cache/
+build-rpi/conf/*
+!build-rpi/conf/local.conf
+build-rpi/downloads/
+build-rpi/sstate-cache/
+build-rpi/tmp/
+build-rpi/bitbake-cookerdaemon.log
