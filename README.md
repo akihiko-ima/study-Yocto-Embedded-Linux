@@ -173,13 +173,13 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 - ビルドに必要なソースをダウンロードだけ実施
 
 ```bash
-bitbake core-image-base --runall=fetch
+bitbake core-image-full-cmdline --runall=fetch
 ```
 
 - ビルド
 
 ```bash
-bitbake core-image-base
+bitbake core-image-full-cmdline
 ```
 
 - 成果物の出力パス
@@ -197,5 +197,5 @@ sudo umount /dev/sdb2
 - bmaptool で書き込み
 
 ```bash
-sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-base-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
+sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-full-cmdline-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
 ```
