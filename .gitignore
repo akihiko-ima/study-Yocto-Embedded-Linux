@@ -2,7 +2,8 @@
 .secrets/
 
 # yocto
-layers/
+layers/*
+!/layers/meta-mylab/
 
 # yocto artifacts
 build-rpi/cache/
@@ -15,6 +16,3 @@ build-rpi/bitbake-cookerdaemon.log
 downloads/
 sstate-cache/
 ccache/
-
-# temp
-meta-mylab
