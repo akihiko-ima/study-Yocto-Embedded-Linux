@@ -12,6 +12,9 @@ build-rpi/downloads/
 build-rpi/sstate-cache/
 build-rpi/tmp/
 build-rpi/bitbake-cookerdaemon.log
+downloads/
+sstate-cache/
+ccache/
 
 # temp
 meta-mylab

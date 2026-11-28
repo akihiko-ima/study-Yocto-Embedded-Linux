@@ -41,7 +41,10 @@ Yocto で自作した Linux イメージを Raspberry Pi で起動し、自作�
 │   ├── meta-openembedded/
 │   └── meta-raspberrypi/
 ├── meta-mylab/    # 自作レイヤー（Phase 2〜）
-└── build-rpi/     # ビルドディレクトリ（conf/local.conf のみ Git 管理）
+├── build-rpi/     # ビルドディレクトリ（conf/local.conf のみ Git 管理）
+├── downloads/     # ダウンロードしたソース（DL_DIR、Git 管理外、ビルドディレクトリ間で共有）
+├── sstate-cache/  # ビルド結果のキャッシュ（SSTATE_DIR、Git 管理外、ビルドディレクトリ間で共有）
+└── ccache/        # コンパイル結果のキャッシュ（CCACHE_TOP_DIR、Git 管理外）
 ```
 
 ## 1. セットアップ
@@ -93,11 +96,16 @@ Phase 4 以降で使う I2C を、最初のビルドから使える状態にす�
 
 ### 5.3 追記・変更した設定
 
-ファイル末尾に追記する（`MACHINE` だけはファイル内の既存の行を書き換える）。
+ファイル末尾に追記する（`MACHINE`、`DL_DIR`、`SSTATE_DIR` だけはファイル内の既存の行を書き換える）。
 
 ```conf
 # ボード指定（既存の MACHINE 行を書き換え）
 MACHINE = "raspberrypi4-64"
+
+# ダウンロードとビルド結果のキャッシュをビルドディレクトリの外に置く
+# （既存のコメントアウト行 #DL_DIR / #SSTATE_DIR を書き換え）
+DL_DIR ?= "${TOPDIR}/../downloads"
+SSTATE_DIR ?= "${TOPDIR}/../sstate-cache"
 
 # init を systemd にする（Phase 6〜7 の motord などをサービス化するため）
 INIT_MANAGER = "systemd"
@@ -119,18 +127,25 @@ LICENSE_FLAGS_ACCEPTED = "synaptics-killswitch"
 
 # ビルド後に作業ディレクトリを削除してディスク使用量を抑える
 INHERIT += "rm_work"
+
+# ccache でカーネル・ドライバの再ビルドを速くする（キャッシュはビルドディレクトリの外に置く）
+# CCACHE_DIR はレシピごとに自動で決まるので、直接は設定しない
+INHERIT += "ccache"
+CCACHE_TOP_DIR = "${TOPDIR}/../ccache"
 ```
 
-| 設定                                    | 目的                                                      |
-| --------------------------------------- | --------------------------------------------------------- |
-| `MACHINE`                               | Raspberry Pi 4（64bit）向けにビルドする                   |
-| `INIT_MANAGER`                          | systemd でサービスを自動起動する（Phase 6〜7）            |
-| `EXTRA_IMAGE_FEATURES`（ssh 系）        | `ssh root@<IP>` でログインする（Phase 1）                 |
-| `ENABLE_UART`                           | SSH できないときにシリアルコンソールで調べる              |
-| `ENABLE_I2C` / `KERNEL_MODULE_AUTOLOAD` | I2C を有効にし `/dev/i2c-*` を使えるようにする（Phase 4） |
-| `IMAGE_INSTALL:append`                  | `i2cdetect` などの確認・開発用ツールを入れる              |
-| `LICENSE_FLAGS_ACCEPTED`                | ライセンスフラグ付きパッケージでビルドが止まるのを防ぐ    |
-| `INHERIT += "rm_work"`                  | `tmp/` が肥大化するのを防ぐ                               |
+| 設定                                     | 目的                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `MACHINE`                                | Raspberry Pi 4（64bit）向けにビルドする                                        |
+| `DL_DIR` / `SSTATE_DIR`                  | ビルドディレクトリを作り直してもキャッシュを再利用する                         |
+| `INIT_MANAGER`                           | systemd でサービスを自動起動する（Phase 6〜7）                                 |
+| `EXTRA_IMAGE_FEATURES`（ssh 系）         | `ssh root@<IP>` でログインする（Phase 1）                                      |
+| `ENABLE_UART`                            | SSH できないときにシリアルコンソールで調べる                                   |
+| `ENABLE_I2C` / `KERNEL_MODULE_AUTOLOAD`  | I2C を有効にし `/dev/i2c-*` を使えるようにする（Phase 4）                      |
+| `IMAGE_INSTALL:append`                   | `i2cdetect` などの確認・開発用ツールを入れる                                   |
+| `LICENSE_FLAGS_ACCEPTED`                 | ライセンスフラグ付きパッケージでビルドが止まるのを防ぐ                         |
+| `INHERIT += "rm_work"`                   | `tmp/` が肥大化するのを防ぐ                                                    |
+| `INHERIT += "ccache"` / `CCACHE_TOP_DIR` | カーネル・ドライバを何度も再ビルドするとき（Phase 3〜5）にコンパイルを速くする |
 
 > 注意: パスワードなしの root ログインは学習用の設定。ネットワークに公開する環境では使わない。
 
