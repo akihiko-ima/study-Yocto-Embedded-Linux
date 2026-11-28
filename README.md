@@ -187,7 +187,8 @@ bitbake core-image-base
 
 ## 7. SDカード書き込み
 
-- すでに書き込みデータがある場合
+- 自動でマウントされている場合は、書き込む前にアンマウントする
+  （既存のパーティションがある USB は、挿したときに自動でマウントされることがある）
 
 ```bash
 sudo umount /dev/sdb1
@@ -198,4 +199,10 @@ sudo umount /dev/sdb2
 
 ```bash
 sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-base-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
+```
+
+- USB(sdカード)の取り外し
+
+```bash
+sudo eject /dev/sdb
 ```
