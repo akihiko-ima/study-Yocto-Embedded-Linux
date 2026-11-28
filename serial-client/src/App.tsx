@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import type { Terminal } from '@xterm/xterm'
-import { Download, Eraser, Keyboard, Scaling } from 'lucide-react'
+import { Download, Eraser, FileUp, Keyboard, Scaling } from 'lucide-react'
 import { toast } from 'sonner'
 import { ConnectionSidebar } from '@/components/connection-sidebar'
 import { TerminalView } from '@/components/terminal-view'
+import { TransferPanel } from '@/components/transfer-panel'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
@@ -20,6 +21,7 @@ import {
   type TerminalSettings,
 } from '@/lib/serial'
 import { cn } from '@/lib/utils'
+import { ZmodemTransfer, type TransferResult, type TransferState } from '@/lib/zmodem'
 
 const DIM = '\x1b[2m'
 const RESET = '\x1b[0m'
@@ -34,6 +36,31 @@ const STATUS_STYLE: Record<SerialStatus, { label: string; dot: string; text: str
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  Object.assign(document.createElement('a'), { href: url, download: name }).click()
+  URL.revokeObjectURL(url)
+}
+
+function notifyTransferResult(result: TransferResult) {
+  if (result.status === 'cancelled') {
+    toast.info('ファイル転送をキャンセルしました')
+  } else if (result.status === 'failed') {
+    toast.error('ファイル転送に失敗しました', { description: result.message })
+  } else {
+    if (result.files.length) {
+      toast.success(`${result.files.length} 件のファイルを${result.direction === 'send' ? '送信' : '受信'}しました`, {
+        description: result.files.join(', '),
+      })
+    }
+    if (result.skipped.length) {
+      toast.warning('デバイスが受け取らなかったファイルがあります（同名のファイルが既にある可能性があります）', {
+        description: result.skipped.join(', '),
+      })
+    }
+  }
 }
 
 export default function App() {
@@ -68,22 +95,87 @@ export default function App() {
     terminalRef.current?.write(`\r\n${DIM}── ${text} ──${RESET}\r\n`)
   }, [])
 
+  const zmodemRef = useRef<ZmodemTransfer | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [transfer, setTransfer] = useState<TransferState | null>(null)
+  const [now, setNow] = useState(0)
+  const [dragging, setDragging] = useState(false)
+
   const serial = useSerial({
-    onReceive: (data) => {
-      terminalRef.current?.write(data)
-      const log = logRef.current
-      if (log.size < MAX_LOG_BYTES) {
-        log.chunks.push(data)
-        log.size += data.length
-      }
-    },
+    onReceive: (data) => zmodemRef.current?.receive(data),
     onLost: (reason) => {
+      zmodemRef.current?.connectionLost()
       notice(reason)
       toast.error(reason)
     },
     onReadError: (error) => toast.warning(`受信エラー: ${errorMessage(error)}`),
   })
-  const { status, ports, activePort } = serial
+  const { status, ports, activePort, write } = serial
+
+  // 受信データは全て ZmodemTransfer を通し、転送以外のデータだけを端末とログに流す
+  const baudRateRef = useRef(serialSettings.baudRate)
+  useEffect(() => {
+    const zmodem = new ZmodemTransfer({
+      write,
+      onData: (data) => {
+        terminalRef.current?.write(data)
+        const log = logRef.current
+        if (log.size < MAX_LOG_BYTES) {
+          log.chunks.push(data)
+          log.size += data.length
+        }
+      },
+      onState: (state) => {
+        setTransfer(state)
+        setNow(Date.now())
+      },
+      onFile: (name, chunks) => saveBlob(new Blob(chunks), name),
+      onResult: (result) => {
+        notifyTransferResult(result)
+        terminalRef.current?.focus()
+      },
+      baudRate: () => baudRateRef.current,
+    })
+    zmodemRef.current = zmodem
+    return () => {
+      zmodem.connectionLost()
+      zmodemRef.current = null
+    }
+  }, [write])
+
+  const canSendFile =
+    status === 'connected' && (transfer === null || transfer.phase === 'waiting-file')
+
+  const handleSendFiles = (files: File[]) => {
+    if (!files.length) return
+    if (!canSendFile) {
+      toast.error(status === 'connected' ? '別のファイルを転送中です' : '先にデバイスへ接続してください')
+      return
+    }
+    zmodemRef.current?.send(files)
+  }
+
+  const handleDragOver = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    setDragging(true)
+  }
+
+  const handleDragLeave = (e: DragEvent) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false)
+  }
+
+  const handleDrop = (e: DragEvent) => {
+    if (!e.dataTransfer.types.includes('Files')) return
+    e.preventDefault()
+    setDragging(false)
+    const items = [...e.dataTransfer.items]
+    if (items.some((item) => item.webkitGetAsEntry()?.isDirectory)) {
+      toast.error('フォルダは送信できません', { description: 'tar などで 1 つのファイルにまとめてください' })
+      return
+    }
+    handleSendFiles([...e.dataTransfer.files])
+  }
 
   // 選択中のポートが一覧から消えたら先頭にフォールバック
   const currentPort =
@@ -105,7 +197,7 @@ export default function App() {
     (sentSize?.cols !== termSize.cols || sentSize?.rows !== termSize.rows)
 
   const handleSendSize = () => {
-    if (status !== 'connected') return
+    if (status !== 'connected' || zmodemRef.current?.active) return
     const { cols, rows } = termSize
     serial
       .write(encoder.encode(`stty rows ${rows} cols ${cols}\r`))
@@ -119,7 +211,8 @@ export default function App() {
 
   const handleInput = useCallback(
     (data: string) => {
-      if (status !== 'connected') return
+      // 転送中のキー入力は ZMODEM のデータを壊すので送らない
+      if (status !== 'connected' || zmodemRef.current?.active) return
       const out = data.replace(/\r/g, NEWLINE_SEQUENCES[terminalSettings.newline])
       if (terminalSettings.localEcho) {
         terminalRef.current?.write(data.replace(/\r/g, '\r\n'))
@@ -131,6 +224,7 @@ export default function App() {
 
   const handleConnect = async () => {
     if (!currentPort) return
+    baudRateRef.current = serialSettings.baudRate
     try {
       await serial.connect(currentPort, serialSettings)
       setSentSize(null)
@@ -142,7 +236,9 @@ export default function App() {
   }
 
   const handleDisconnect = async () => {
+    zmodemRef.current?.cancel()
     await serial.disconnect()
+    zmodemRef.current?.connectionLost()
     notice('切断しました')
   }
 
@@ -183,11 +279,8 @@ export default function App() {
     }
     // UTF-8 BOM を付けて、メモ帳や Excel など Windows のアプリでも文字化けしないようにする
     const blob = new Blob(['\uFEFF', bytesToLogText(chunks)], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
     const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19)
-    const a = Object.assign(document.createElement('a'), { href: url, download: `serial-${stamp}.log` })
-    a.click()
-    URL.revokeObjectURL(url)
+    saveBlob(blob, `serial-${stamp}.log`)
   }
 
   const style = STATUS_STYLE[status]
@@ -247,7 +340,7 @@ export default function App() {
                     variant="ghost"
                     size="sm"
                     onClick={handleSendSize}
-                    disabled={status !== 'connected'}
+                    disabled={status !== 'connected' || transfer !== null}
                     className={cn(
                       'font-mono text-xs text-muted-foreground',
                       sizeOutOfSync && 'text-amber-400 hover:text-amber-300',
@@ -262,6 +355,33 @@ export default function App() {
                   {sizeOutOfSync
                     ? 'デバイスが認識している端末サイズと異なります。クリックで stty rows/cols を送信します（シェルのプロンプトで実行してください）'
                     : 'クリックで stty rows/cols をデバイスに送信'}
+                </TooltipContent>
+              </Tooltip>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                hidden
+                onChange={(e) => {
+                  handleSendFiles([...(e.target.files ?? [])])
+                  // 同じファイルを続けて選んでも change が発火するようにする
+                  e.target.value = ''
+                }}
+              />
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={!canSendFile}
+                    aria-label="ファイルを送信"
+                  >
+                    <FileUp />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-64">
+                  ファイルを ZMODEM で送信（シェルのプロンプトで実行してください。カレントディレクトリに保存されます）
                 </TooltipContent>
               </Tooltip>
               <Tooltip>
@@ -284,7 +404,17 @@ export default function App() {
           </header>
 
           {/* ターミナル */}
-          <div className="min-h-0 flex-1 p-3">
+          <div
+            className="relative min-h-0 flex-1 p-3"
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+          >
+            {dragging && (
+              <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-emerald-400 bg-background/80 text-sm font-medium">
+                ドロップしてデバイスに送信
+              </div>
+            )}
             <div
               className={cn(
                 'size-full overflow-hidden rounded-xl border bg-[#1e1e1e] py-2 pl-3 shadow-2xl transition-colors',
@@ -295,6 +425,14 @@ export default function App() {
               <TerminalView terminalRef={terminalRef} onInput={handleInput} onResize={setTermSize} />
             </div>
           </div>
+          {transfer && (
+            <TransferPanel
+              state={transfer}
+              now={now}
+              onSelectFiles={() => fileInputRef.current?.click()}
+              onCancel={() => zmodemRef.current?.cancel()}
+            />
+          )}
         </main>
       </div>
       <Toaster position="bottom-right" />

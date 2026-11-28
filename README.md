@@ -233,6 +233,14 @@ udhcpc -i wlan0
 ip a
 ```
 
+## 9. 補足
+
+- locale設定
+
+```bash
+echo 'LANG=en_US.UTF-8' > /etc/locale.conf
+```
+
 ## シリアル通信クライアント
 
 Raspberry Pi の UART コンソールにブラウザから接続するための Web シリアルターミナル。
