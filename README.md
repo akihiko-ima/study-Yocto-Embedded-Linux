@@ -33,41 +33,127 @@ Yocto で自作した Linux イメージを Raspberry Pi で起動し、自作�
 
 ## ディレクトリ
 
-```
+```bash
 .
 ├── layers/        # 取得したレイヤー（Git 管理外）
 │   ├── bitbake/
 │   ├── openembedded-core/
-│   ├── meta-yocto/
 │   ├── meta-openembedded/
 │   └── meta-raspberrypi/
 ├── meta-mylab/    # 自作レイヤー（Phase 2〜）
 └── build-rpi/     # ビルドディレクトリ（conf/local.conf のみ Git 管理）
 ```
 
-## セットアップ
+## 1. セットアップ
 
 ```sh
 # レイヤー取得
-git clone -b 2.18    https://git.openembedded.org/bitbake            layers/bitbake
-git clone -b wrynose https://git.openembedded.org/openembedded-core  layers/openembedded-core
-git clone -b wrynose https://git.yoctoproject.org/meta-yocto         layers/meta-yocto
-git clone -b wrynose https://git.openembedded.org/meta-openembedded  layers/meta-openembedded
-git clone -b wrynose https://github.com/agherzan/meta-raspberrypi    layers/meta-raspberrypi
+git clone -b 2.18    https://git.openembedded.org/bitbake             layers/bitbake
+git clone -b wrynose https://git.openembedded.org/openembedded-core   layers/openembedded-core
+git clone -b wrynose https://git.openembedded.org/meta-openembedded   layers/meta-openembedded
+git clone -b wrynose https://github.com/agherzan/meta-raspberrypi     layers/meta-raspberrypi
+```
 
-# ビルド環境の初期化
-TEMPLATECONF=$PWD/layers/meta-yocto/meta-poky/conf/templates/default \
-  source ./layers/openembedded-core/oe-init-build-env build-rpi
+## 2. ビルド環境の初期化
 
-# レイヤー追加
+```bash
+export TEMPLATECONF="$PWD/layers/openembedded-core/meta/conf/templates/default"
+
+source ./layers/openembedded-core/oe-init-build-env build-rpi
+```
+
+## 3. レイヤー追加
+
+```bash
 bitbake-layers add-layer ../layers/meta-openembedded/meta-oe
 bitbake-layers add-layer ../layers/meta-openembedded/meta-python
 bitbake-layers add-layer ../layers/meta-openembedded/meta-networking
 bitbake-layers add-layer ../layers/meta-raspberrypi
-bitbake core-image-base --runall=fetch
 ```
 
-## ビルドと書き込み（/dev/sdX は lsblk で必ず確認）
+## 4. レイヤーの確認
+
+```bash
+bitbake-layers show-layers
+```
+
+## 5. local.conf の編集
+
+### 5.1 目的
+
+ビルド対象のボード指定と、Phase 1 の到達チェック（自作イメージで起動し SSH でログインできる）と、
+Phase 4 以降で使う I2C を、最初のビルドから使える状態にするため。
+
+### 5.2 編集するファイル
+
+`build-rpi/conf/local.conf`（`oe-init-build-env` を実行すると生成される）
+
+- このリポジトリでは local.conf を Git で管理している。設定済みのファイル → [build-rpi/conf/local.conf](build-rpi/conf/local.conf)
+- clone 直後で local.conf がすでにある場合、`oe-init-build-env` は上書きしない（テンプレートからは生成されない）
+
+### 5.3 追記・変更した設定
+
+ファイル末尾に追記する（`MACHINE` だけはファイル内の既存の行を書き換える）。
+
+```conf
+# ボード指定（既存の MACHINE 行を書き換え）
+MACHINE = "raspberrypi4-64"
+
+# init を systemd にする（Phase 6〜7 の motord などをサービス化するため）
+INIT_MANAGER = "systemd"
+
+# SSH ログイン（学習用：root のパスワードなしログインを許可）
+EXTRA_IMAGE_FEATURES += "ssh-server-openssh"
+EXTRA_IMAGE_FEATURES += "allow-empty-password empty-root-password allow-root-login"
+
+# シリアルコンソールと I2C を有効化
+ENABLE_UART = "1"
+ENABLE_I2C = "1"
+KERNEL_MODULE_AUTOLOAD:rpi += "i2c-dev"
+
+# イメージに追加するツール
+IMAGE_INSTALL:append = " i2c-tools vim htop openssh cmake"
+
+# meta-raspberrypi の一部パッケージが要求するライセンスフラグを許可
+LICENSE_FLAGS_ACCEPTED = "synaptics-killswitch"
+
+# ビルド後に作業ディレクトリを削除してディスク使用量を抑える
+INHERIT += "rm_work"
+```
+
+| 設定                                    | 目的                                                      |
+| --------------------------------------- | --------------------------------------------------------- |
+| `MACHINE`                               | Raspberry Pi 4（64bit）向けにビルドする                   |
+| `INIT_MANAGER`                          | systemd でサービスを自動起動する（Phase 6〜7）            |
+| `EXTRA_IMAGE_FEATURES`（ssh 系）        | `ssh root@<IP>` でログインする（Phase 1）                 |
+| `ENABLE_UART`                           | SSH できないときにシリアルコンソールで調べる              |
+| `ENABLE_I2C` / `KERNEL_MODULE_AUTOLOAD` | I2C を有効にし `/dev/i2c-*` を使えるようにする（Phase 4） |
+| `IMAGE_INSTALL:append`                  | `i2cdetect` などの確認・開発用ツールを入れる              |
+| `LICENSE_FLAGS_ACCEPTED`                | ライセンスフラグ付きパッケージでビルドが止まるのを防ぐ    |
+| `INHERIT += "rm_work"`                  | `tmp/` が肥大化するのを防ぐ                               |
+
+> 注意: パスワードなしの root ログインは学習用の設定。ネットワークに公開する環境では使わない。
+
+### 5.4 `bitbakeコマンド`におけるエラー
+
+AppArmor起因によるエラーが起きた場合は、以下のコマンドで回避する。
+
+- エラーメッセージ
+  `ERROR: User namespaces are not usable by BitBake, possibly due to AppArmor.`
+
+- エラーの原因
+  UbuntuのAppArmorがBitBakeによるUser Namespaceの使用を制限することによるもの
+
+- 対策
+
+```bash
+sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+```
+
+注意： この操作はBitBakeだけでなく、仮想マシン全体のUser Namespaceに関するセキュリティ制限を緩和する。
+　　　今回は専用のYoctoビルドVMであることを前提とした暫定対処。
+
+## 6. ビルドと書き込み（/dev/sdX は lsblk で必ず確認）
 
 - ビルドに必要なソースをダウンロードだけ実施
 
@@ -84,7 +170,7 @@ bitbake core-image-base
 - 成果物の出力パス
   ビルド後のイメージファイルや bmap ファイルの保存場所（例: build-rpi/tmp/deploy/images/raspberrypi4-64/）
 
-## SDカード書き込み
+## 7. SDカード書き込み
 
 - すでに書き込みデータがある場合
 
