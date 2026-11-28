@@ -41,6 +41,7 @@ Yocto で自作した Linux イメージを Raspberry Pi で起動し、自作�
 │   ├── meta-openembedded/
 │   └── meta-raspberrypi/
 ├── meta-mylab/    # 自作レイヤー（Phase 2〜）
+├── serial-client/ # ブラウザで動くシリアル通信クライアント（Web Serial Terminal）
 ├── build-rpi/     # ビルドディレクトリ（conf/local.conf のみ Git 管理）
 ├── downloads/     # ダウンロードしたソース（DL_DIR、Git 管理外、ビルドディレクトリ間で共有）
 ├── sstate-cache/  # ビルド結果のキャッシュ（SSTATE_DIR、Git 管理外、ビルドディレクトリ間で共有）
@@ -168,7 +169,7 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 注意： この操作はBitBakeだけでなく、仮想マシン全体のUser Namespaceに関するセキュリティ制限を緩和する。
 　　　今回は専用のYoctoビルドVMであることを前提とした暫定対処。
 
-## 6. ビルドと書き込み（/dev/sdX は lsblk で必ず確認）
+## 6. ビルド
 
 - ビルドに必要なソースをダウンロードだけ実施
 
@@ -205,4 +206,31 @@ sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-base
 
 ```bash
 sudo eject /dev/sdb
+```
+
+## シリアル通信クライアント
+
+Raspberry Pi の UART コンソールにブラウザから接続するための Web シリアルターミナル。
+Chrome / Edge から `localhost` または HTTPS で開いて使う。
+
+- 開発ディレクトリ: `/study-Yocto-Embedded-Linux/serial-client`（このリポジトリの `serial-client/`）
+- 詳細: [serial-client/README.md](serial-client/README.md)
+
+### 画面
+
+接続中（Raspberry Pi の起動ログとシェル）
+
+![serial-client 接続中の画面](serial-client/docs/serial-client-connected.png)
+
+未接続（ポートと通信設定を選んで「接続」を押す）
+
+![serial-client 未接続の画面](serial-client/docs/serial-client-disconnected.png)
+
+### 起動
+
+```bash
+cd /study-Yocto-Embedded-Linux/serial-client
+npm install
+npm run dev     # http://localhost:5173
+npm run build   # dist/index.html（単一 HTML）を出力
 ```
