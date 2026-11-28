@@ -208,6 +208,31 @@ sudo bmaptool copy ./build-rpi/tmp/deploy/images/raspberrypi4-64/core-image-base
 sudo eject /dev/sdb
 ```
 
+## 8. Wi-Fi 接続
+
+Raspberry Pi にシリアルコンソール（または SSH）でログインして実行する。
+`<SSID>` は接続先のアクセスポイント名に置き換える。
+
+- 接続設定ファイルを作成（パスフレーズは実行後に標準入力で入力する）
+
+```bash
+wpa_passphrase "<SSID>" > /etc/wpa_supplicant.conf
+chmod 600 /etc/wpa_supplicant.conf
+```
+
+- Wi-Fi に接続し、DHCP で IP アドレスを取得
+
+```bash
+wpa_supplicant -B -i wlan0 -c /etc/wpa_supplicant.conf
+udhcpc -i wlan0
+```
+
+- IP アドレスの確認（`wlan0` に `inet` が付いていれば接続できている）
+
+```bash
+ip a
+```
+
 ## シリアル通信クライアント
 
 Raspberry Pi の UART コンソールにブラウザから接続するための Web シリアルターミナル。
