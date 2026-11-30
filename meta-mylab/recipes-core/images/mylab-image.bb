@@ -1,5 +1,7 @@
 require recipes-core/images/core-image-base.bb
 SUMMARY = "mylab learning image"
+DISTRO_FEATURES:append = " virtualization seccomp"
+
 
 # イメージに含める言語
 IMAGE_LINGUAS = "en-us ja-jp"
@@ -26,9 +28,11 @@ IMAGE_INSTALL:append = " \
 # ==========================================
 IMAGE_INSTALL:append = " \
     python3 \
-    python3-pip \
+    python3-pytest \
     python3-smbus2 \
     python3-gpiod \
+    python3-pyzmq \
+    python3-rich \
 "
 
 # ==========================================
@@ -38,8 +42,11 @@ IMAGE_INSTALL:append = " \
     vim \
     wget \
     htop \
+    tmux \
     strace \
     gdbserver \
+    dtc \
+    evtest \
 "
 
 # ==========================================
@@ -52,10 +59,13 @@ IMAGE_INSTALL:append = " \
 "
 
 # ==========================================
-# ネットワーク関連
+# ネットワーク / docker 関連
 # ==========================================
 IMAGE_INSTALL:append = " \
+    docker-moby \
+    docker-compose \
     iproute2 \
+    iproute2-ss \
 "
 
 # ==========================================

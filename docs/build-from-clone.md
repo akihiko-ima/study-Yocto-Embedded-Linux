@@ -8,16 +8,16 @@
 
 ## 全体の流れ
 
-| 手順 | 内容                                   | 実行する場所                       |
-| ---- | -------------------------------------- | ---------------------------------- |
-| 1    | ホスト PC の準備                       | どこでもよい                       |
-| 2    | clone                                  | 任意の作業ディレクトリ             |
-| 3    | bitbake-setup で Yocto 本体を取得      | リポジトリのルート                 |
-| 4    | `local.conf` を元に戻す                | リポジトリのルート                 |
-| 5    | ビルド環境に入る                       | リポジトリのルート                 |
-| 6    | レイヤーの取得と追加                   | `bitbake-builds/build-rpi/build/`  |
-| 7    | ターゲットマシンの設定                 | `bitbake-builds/build-rpi/build/`  |
-| 8    | ビルド                                 | `bitbake-builds/build-rpi/build/`  |
+| 手順 | 内容                              | 実行する場所                      |
+| ---- | --------------------------------- | --------------------------------- |
+| 1    | ホスト PC の準備                  | どこでもよい                      |
+| 2    | clone                             | 任意の作業ディレクトリ            |
+| 3    | bitbake-setup で Yocto 本体を取得 | リポジトリのルート                |
+| 4    | `local.conf` を元に戻す           | リポジトリのルート                |
+| 5    | ビルド環境に入る                  | リポジトリのルート                |
+| 6    | レイヤーの取得と追加              | `bitbake-builds/build-rpi/build/` |
+| 7    | ターゲットマシンの設定            | `bitbake-builds/build-rpi/build/` |
+| 8    | ビルド                            | `bitbake-builds/build-rpi/build/` |
 
 ## 1. ホスト PC の準備
 
@@ -64,12 +64,9 @@ sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 ## 2. clone
 
 ```bash
-git clone git@github.com:akihiko-ima/study-Yocto-Embedded-Linux.git
+git clone https://github.com/akihiko-ima/study-Yocto-Embedded-Linux.git
 cd study-Yocto-Embedded-Linux
 ```
-
-- `~/.ssh/config` でホストの別名を使っている場合は、`github.com` をその別名に置き換える。
-- 生成される設定ファイルには絶対パスが書き込まれる。**セットアップ後にディレクトリを移動・改名しない**こと。
 
 ## 3. bitbake-setup で Yocto 本体を取得
 
@@ -93,13 +90,13 @@ bitbake-setup init --non-interactive --setup-dir-name build-rpi \
 
 `bitbake-setup init` だけを実行し、次のように選ぶ。番号は変わることがあるので、名前で選ぶ。
 
-| 質問                 | 選択                                     |
-| -------------------- | ---------------------------------------- |
-| Configuration        | `poky-wrynose`                           |
-| bitbake 構成         | `poky`                                   |
-| Target machine       | `machine/qemuarm64`                      |
-| Target distribution  | `distro/poky-altcfg`                     |
-| Setup directory name | `build-rpi`（既定値のままにしない）      |
+| 質問                 | 選択                                |
+| -------------------- | ----------------------------------- |
+| Configuration        | `poky-wrynose`                      |
+| bitbake 構成         | `poky`                              |
+| Target machine       | `machine/qemuarm64`                 |
+| Target distribution  | `distro/poky-altcfg`                |
+| Setup directory name | `build-rpi`（既定値のままにしない） |
 
 `Proceed?` と `Continue?` には `y` と答える（既定は `N`）。
 
@@ -140,12 +137,15 @@ source bitbake-builds/build-rpi/build/init-build-env
 ```bash
 git clone -b wrynose https://git.yoctoproject.org/meta-raspberrypi ../layers/meta-raspberrypi
 git clone -b wrynose https://git.openembedded.org/meta-openembedded ../layers/meta-openembedded
+git clone -b wrynose https://git.yoctoproject.org/meta-virtualization ../layers/meta-virtualization
 
 bitbake-layers add-layer \
     ../layers/meta-raspberrypi \
     ../layers/meta-openembedded/meta-oe \
     ../layers/meta-openembedded/meta-python \
     ../layers/meta-openembedded/meta-networking \
+    ../layers/meta-openembedded/meta-filesystems \
+    ../layers/meta-openembedded/meta-virtualization \
     ../../../meta-mylab
 ```
 
@@ -205,14 +205,14 @@ SD カードへの書き込みは [README の「7. SDカード書き込み」](.
 
 ## 困ったとき
 
-| 症状                                                | 対処                                                                                              |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `User namespaces are not usable by BitBake`         | 手順 1 の `sysctl` を再実行する（再起動で元に戻る）                                               |
-| `bitbake: command not found`                        | 手順 5 の `source` を実行する                                                                     |
-| `git status` で `local.conf` が変更扱いになっている | 自分で編集した覚えがなければ、手順 4 の `git restore` を実行する                                  |
-| `Nothing PROVIDES 'mylab-image'`                    | 手順 6 で `meta-mylab` が追加されているか、`bitbake-layers show-layers` で確認する                |
-| `Setup already initialized in: ...`                 | すでに `init` 済み。手順 4 に進む                                                                 |
-| メモリ不足でビルドが落ちる                          | `BB_NUMBER_THREADS=4 PARALLEL_MAKE="-j 4" bitbake mylab-image` のように並列数を下げる             |
+| 症状                                                | 対処                                                                                  |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `User namespaces are not usable by BitBake`         | 手順 1 の `sysctl` を再実行する（再起動で元に戻る）                                   |
+| `bitbake: command not found`                        | 手順 5 の `source` を実行する                                                         |
+| `git status` で `local.conf` が変更扱いになっている | 自分で編集した覚えがなければ、手順 4 の `git restore` を実行する                      |
+| `Nothing PROVIDES 'mylab-image'`                    | 手順 6 で `meta-mylab` が追加されているか、`bitbake-layers show-layers` で確認する    |
+| `Setup already initialized in: ...`                 | すでに `init` 済み。手順 4 に進む                                                     |
+| メモリ不足でビルドが落ちる                          | `BB_NUMBER_THREADS=4 PARALLEL_MAKE="-j 4" bitbake mylab-image` のように並列数を下げる |
 
 ## 補足: 動作確認時のリビジョン
 

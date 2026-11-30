@@ -94,6 +94,7 @@ source bitbake-builds/build-rpi/build/init-build-env
 ```bash
 git clone -b wrynose https://git.yoctoproject.org/meta-raspberrypi ../layers/meta-raspberrypi
 git clone -b wrynose https://git.openembedded.org/meta-openembedded ../layers/meta-openembedded
+git clone -b wrynose https://git.yoctoproject.org/meta-virtualization ../layers/meta-virtualization
 ```
 
 - 追加
@@ -103,6 +104,8 @@ bitbake-layers add-layer ../layers/meta-raspberrypi
 bitbake-layers add-layer ../layers/meta-openembedded/meta-oe
 bitbake-layers add-layer ../layers/meta-openembedded/meta-python
 bitbake-layers add-layer ../layers/meta-openembedded/meta-networking
+bitbake-layers add-layer ../layers/meta-openembedded/meta-filesystems
+bitbake-layers add-layer ../layers/meta-virtualization
 bitbake-layers add-layer ../../../meta-mylab
 ```
 
