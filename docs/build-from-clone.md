@@ -145,7 +145,7 @@ bitbake-layers add-layer \
     ../layers/meta-openembedded/meta-python \
     ../layers/meta-openembedded/meta-networking \
     ../layers/meta-openembedded/meta-filesystems \
-    ../layers/meta-openembedded/meta-virtualization \
+    ../layers/meta-virtualization \
     ../../../meta-mylab
 ```
 
@@ -188,6 +188,21 @@ bitbake mylab-image
 初回は数時間かかる。8 コア・メモリ 16 GB クラスの PC での実績は、大部分をビルドした回で約 4 時間。
 2 回目以降はキャッシュ（`.sstate-cache/`）が効くため短くなる。
 中断しても、同じコマンドを再実行すれば続きから進む。
+
+### ビルドの開始・終了を Slack に通知する（任意）
+
+リポジトリのルートで `.env` を作り、`SLACK_WEBHOOK_URL` に Slack の Incoming Webhook URL を設定する。
+
+```bash
+cp .env.example .env
+```
+
+`bitbake` の代わりに次のスクリプトを使うと、開始・正常終了・異常終了が、ホスト名と IPv4 アドレス付きで通知される。
+手順 5 の `source` は不要（スクリプト内で実行する）。引数はそのまま `bitbake` に渡り、省略時は `mylab-image` をビルドする。
+
+```bash
+scripts/bitbake-build.sh mylab-image
+```
 
 ### 成果物の確認
 

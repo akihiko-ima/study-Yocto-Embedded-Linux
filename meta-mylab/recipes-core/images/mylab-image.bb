@@ -21,6 +21,7 @@ IMAGE_FEATURES += " \
 IMAGE_INSTALL:append = " \
     hello \
     mylab-hello \
+    mylab-misc \
 "
 
 # ==========================================
@@ -28,6 +29,7 @@ IMAGE_INSTALL:append = " \
 # ==========================================
 IMAGE_INSTALL:append = " \
     python3 \
+    python3-pip \
     python3-pytest \
     python3-smbus2 \
     python3-gpiod \
