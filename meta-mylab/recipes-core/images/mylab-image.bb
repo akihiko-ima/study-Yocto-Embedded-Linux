@@ -22,8 +22,8 @@ IMAGE_INSTALL:append = " \
     hello \
     mylab-hello \
     mylab-misc \
+    mylab-led \
 "
-
 # ==========================================
 # Python開発環境
 # ==========================================
@@ -74,3 +74,13 @@ IMAGE_INSTALL:append = " \
 # その他
 # ==========================================
 IMAGE_INSTALL:append = " lrzsz"
+
+
+# ==========================================
+# devicetree 
+# ==========================================
+# mylab-led オーバーレイをブートパーティションの overlays/ に配置する
+IMAGE_BOOT_FILES:append = " devicetree/mylab-led.dtbo;overlays/mylab-led.dtbo"
+
+# wic イメージ作成前に .dtbo がデプロイ済みであることを保証する
+do_image_wic[depends] += "mylab-overlays:do_deploy"

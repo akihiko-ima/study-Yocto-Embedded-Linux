@@ -1,0 +1,14 @@
+/dts-v1/;
+/plugin/;
+/ {
+    compatible = "brcm,bcm2711";
+    fragment@0 {
+        target-path = "/";
+        __overlay__ {
+            mylab-led {
+                compatible = "mylab,led";
+                led-gpios = <&gpio 17 0>;   /* GPIO_ACTIVE_HIGH */
+            };
+        };
+    };
+};

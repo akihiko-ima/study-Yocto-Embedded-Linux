@@ -1,0 +1,54 @@
+{
+    "version": 4,
+    "configurations": [
+        {
+            "name": "RPi4 kernel (Yocto)",
+            "compilerPath": "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/sysroots-components/x86_64/gcc-cross-aarch64/usr/bin/aarch64-poky-linux/aarch64-poky-linux-gcc",
+            "intelliSenseMode": "linux-gcc-arm64",
+            "cStandard": "gnu11",
+            "includePath": [
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/arch/arm64/include",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-build-artifacts/arch/arm64/include/generated",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-build-artifacts/include",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/arch/arm64/include/uapi",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-build-artifacts/arch/arm64/include/generated/uapi",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include/uapi",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-build-artifacts/include/generated/uapi",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/sysroots-components/cortexa72/glibc/usr/include"
+            ],
+            "forcedInclude": [
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include/linux/compiler-version.h",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include/linux/kconfig.h",
+                "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include/linux/compiler_types.h"
+            ],
+            "defines": [
+                "__KERNEL__",
+                "MODULE",
+                "KBUILD_MODNAME=\"mylab\"",
+                "KBUILD_BASENAME=\"mylab\"",
+                "ARM64_ASM_ARCH=\"armv8.5-a\""
+            ],
+            "browse": {
+                "path": [
+                    "${workspaceFolder}/meta-mylab",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/arch/arm64",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/include",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/fs",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/kernel",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/lib",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/mm",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/base",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/char",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/gpio",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/i2c",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/iio",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/of",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/pwm",
+                    "${workspaceFolder}/bitbake-builds/build-rpi/build/tmp/work-shared/raspberrypi4-64/kernel-source/drivers/leds"
+                ],
+                "limitSymbolsToIncludedHeaders": false
+            }
+        }
+    ]
+}
