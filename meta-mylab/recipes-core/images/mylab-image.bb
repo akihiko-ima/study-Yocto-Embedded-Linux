@@ -18,6 +18,7 @@ IMAGE_FEATURES += " \
 # ==========================================
 IMAGE_INSTALL:append = " \
     hello \
+    mylab-hello \
 "
 
 # ==========================================
@@ -27,7 +28,6 @@ IMAGE_INSTALL:append = " \
     python3 \
     python3-pip \
     python3-smbus2 \
-    python3-spidev \
     python3-gpiod \
 "
 
@@ -43,13 +43,12 @@ IMAGE_INSTALL:append = " \
 "
 
 # ==========================================
-# GPIO / I2C / SPI
+# GPIO / I2C 
 # ==========================================
 IMAGE_INSTALL:append = " \
     libgpiod \
     libgpiod-tools \
     i2c-tools \
-    spitools \
 "
 
 # ==========================================
