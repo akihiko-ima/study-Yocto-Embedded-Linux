@@ -50,6 +50,7 @@ Yocto で自作した Linux イメージを Raspberry Pi で起動し、自作�
 │           ├── init-build-env      # ビルド環境の初期化スクリプト
 │           ├── conf/local.conf     # ビルド設定（Git 管理）
 │           └── tmp/                # ビルド成果物
+├── meta-mylab/                     # 自作レイヤー（イメージ・アプリ・ドライバ）
 └── serial-client/                  # ブラウザで動くシリアル通信クライアント（Web Serial Terminal）
 ```
 
@@ -102,6 +103,21 @@ bitbake-layers add-layer ../layers/meta-raspberrypi
 bitbake-layers add-layer ../layers/meta-openembedded/meta-oe
 bitbake-layers add-layer ../layers/meta-openembedded/meta-python
 bitbake-layers add-layer ../layers/meta-openembedded/meta-networking
+bitbake-layers add-layer ../../../meta-mylab
+```
+
+#### 備考
+
+- 自作レイヤーの追加
+
+```bash
+├── bitbake-builds/build-rpi/build/     ← ここでコマンドを実行する
+```
+
+```bash
+bitbake-layers create-layer ../../../meta-mylab
+bitbake-layers add-layer ../../../meta-mylab
+bitbake-layers show-layers
 ```
 
 - 確認
@@ -131,13 +147,13 @@ bitbake-config-build list-fragments
 - ビルドに必要なソースをダウンロードだけ実施
 
 ```bash
-bitbake core-image-base --runall=fetch
+bitbake mylab-image --runall=fetch
 ```
 
 - ビルド
 
 ```bash
-bitbake core-image-base
+bitbake mylab-image
 ```
 
 ### 6.1 `bitbakeコマンド`におけるエラー
@@ -175,7 +191,7 @@ sudo umount /dev/sdb2
 - bmaptool で書き込み
 
 ```bash
-sudo bmaptool copy ./bitbake-builds/build-rpi/build/tmp/deploy/images/raspberrypi4-64/core-image-base-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
+sudo bmaptool copy ./bitbake-builds/build-rpi/build/tmp/deploy/images/raspberrypi4-64/mylab-image-raspberrypi4-64.rootfs.wic.bz2 /dev/sdb
 ```
 
 - USB(sdカード)の取り外し
