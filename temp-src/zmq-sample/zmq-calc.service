@@ -1,0 +1,15 @@
+[Unit]
+Description=ZeroMQ study: heavy calculation pinned to one core (C)
+Wants=zmq-receiver.service
+After=zmq-receiver.service
+
+[Service]
+# 引数の 3 は固定先のコア番号 (ラズパイ4は 0 から 3)
+ExecStart=/opt/zmq-sample/calc 3
+StandardOutput=append:/var/lib/zmq-sample/calc.log
+StandardError=inherit
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

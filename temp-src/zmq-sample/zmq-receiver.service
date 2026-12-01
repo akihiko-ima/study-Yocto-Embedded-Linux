@@ -1,0 +1,15 @@
+[Unit]
+Description=ZeroMQ study: receive results and save to CSV (Python)
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/zmq-sample/receiver.py
+RuntimeDirectory=zmq-sample
+# 演算用のコア3を空けておく
+CPUAffinity=0 1 2
+StandardOutput=append:/var/lib/zmq-sample/receiver.log
+StandardError=inherit
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

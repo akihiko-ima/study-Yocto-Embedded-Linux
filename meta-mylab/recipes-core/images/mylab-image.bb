@@ -23,6 +23,7 @@ IMAGE_INSTALL:append = " \
     mylab-led \
     mylab-bme280 \
 "
+
 # ==========================================
 # Python開発環境
 # ==========================================
@@ -40,14 +41,26 @@ IMAGE_INSTALL:append = " \
 # Linux開発ツール
 # ==========================================
 IMAGE_INSTALL:append = " \
+    git \
     vim \
     wget \
     htop \
+    procps \
+    sysstat \
+    util-linux-taskset \
     tmux \
     strace \
     gdbserver \
     dtc \
     evtest \
+"
+
+# ==========================================
+# C言語での ZeroMQ 開発 (ヘッダ zmq.h とライブラリ libzmq)
+# ==========================================
+IMAGE_INSTALL:append = " \
+    zeromq \
+    zeromq-dev \
 "
 
 # ==========================================
