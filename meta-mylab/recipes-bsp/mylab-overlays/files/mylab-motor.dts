@@ -1,0 +1,14 @@
+/dts-v1/;
+/plugin/;
+/ {
+    compatible = "brcm,bcm2711";
+    fragment@0 {
+        target-path = "/";
+        __overlay__ {
+            mylab-motor {
+                compatible = "mylab,motor";
+                pwms = <&pwm 0 20000000 0>;   /* PWM0、周期 20ms（50Hz） */
+            };
+        };
+    };
+};

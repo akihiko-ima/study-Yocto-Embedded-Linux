@@ -22,6 +22,7 @@ IMAGE_INSTALL:append = " \
     mylab-misc \
     mylab-led \
     mylab-bme280 \
+    mylab-motor \
 "
 
 # ==========================================
@@ -95,6 +96,7 @@ IMAGE_INSTALL:append = " lrzsz"
 IMAGE_BOOT_FILES:append = " \
     devicetree/mylab-led.dtbo;overlays/mylab-led.dtbo \
     devicetree/mylab-bme280.dtbo;overlays/mylab-bme280.dtbo \
+    devicetree/mylab-motor.dtbo;overlays/mylab-motor.dtbo \
 "
 
 # wic イメージ作成前に .dtbo がデプロイ済みであることを保証する
