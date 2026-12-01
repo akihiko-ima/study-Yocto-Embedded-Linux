@@ -1,1 +1,1 @@
-RPI_EXTRA_CONFIG:append = "\ndtoverlay=mylab-led"
+RPI_EXTRA_CONFIG:append = "\ndtoverlay=mylab-led\ndtoverlay=mylab-bme280"
