@@ -6,6 +6,7 @@
 #include <linux/mutex.h>
 #include <linux/sysfs.h>
 #include <linux/unaligned.h> /* get_unaligned_le16 / be24 */
+#include <linux/regmap.h>
 
 #define REG_CALIB_T 0x88 /* 温度の補正係数 6 バイト */
 #define REG_ID 0xD0
@@ -19,10 +20,16 @@
 
 struct mylab_bme280
 {
-	struct i2c_client *client;
-	struct mutex lock; /* 測定開始から読み取りまでを守る */
-	u16 t1;			   /* 補正係数。T1 だけ符号なし */
+	struct regmap *regmap; /* i2c_client の代わり */
+	struct mutex lock;
+	u16 t1;
 	s16 t2, t3;
+};
+
+static const struct regmap_config mylab_bme280_regmap_config = {
+	.reg_bits = 8, /* レジスタ番号は 8 ビット */
+	.val_bits = 8, /* 値も 8 ビット */
+	.max_register = 0xFE,
 };
 
 static int mylab_bme280_read_calib(struct mylab_bme280 *bme)
@@ -30,12 +37,9 @@ static int mylab_bme280_read_calib(struct mylab_bme280 *bme)
 	u8 buf[6];
 	int ret;
 
-	ret = i2c_smbus_read_i2c_block_data(bme->client, REG_CALIB_T,
-										sizeof(buf), buf);
-	if (ret < 0)
+	ret = regmap_bulk_read(bme->regmap, REG_CALIB_T, buf, sizeof(buf));
+	if (ret)
 		return ret;
-	if (ret != sizeof(buf)) /* 途中までしか読めなかった */
-		return -EIO;
 
 	bme->t1 = get_unaligned_le16(&buf[0]);
 	bme->t2 = get_unaligned_le16(&buf[2]);
@@ -43,31 +47,27 @@ static int mylab_bme280_read_calib(struct mylab_bme280 *bme)
 	return 0;
 }
 
-/* 1 回測定して、温度の生値（20 ビット）を返す。lock を取って呼ぶ */
 static int mylab_bme280_measure(struct mylab_bme280 *bme, s32 *adc)
 {
+	unsigned int status;
 	u8 buf[3];
 	int ret;
 
-	ret = i2c_smbus_write_byte_data(bme->client, REG_CTRL_MEAS,
-									CTRL_FORCED_T);
-	if (ret < 0)
+	ret = regmap_write(bme->regmap, REG_CTRL_MEAS, CTRL_FORCED_T);
+	if (ret)
 		return ret;
 
-	fsleep(10000); /* 測定が終わるまで 10ms 眠って待つ */
+	fsleep(10000);
 
-	ret = i2c_smbus_read_byte_data(bme->client, REG_STATUS);
-	if (ret < 0)
+	ret = regmap_read(bme->regmap, REG_STATUS, &status);
+	if (ret)
 		return ret;
-	if (ret & STATUS_MEASURING)
+	if (status & STATUS_MEASURING)
 		return -EBUSY;
 
-	ret = i2c_smbus_read_i2c_block_data(bme->client, REG_TEMP,
-										sizeof(buf), buf);
-	if (ret < 0)
+	ret = regmap_bulk_read(bme->regmap, REG_TEMP, buf, sizeof(buf));
+	if (ret)
 		return ret;
-	if (ret != sizeof(buf))
-		return -EIO;
 
 	*adc = get_unaligned_be24(buf) >> 4;
 	return 0;
@@ -113,29 +113,31 @@ static int mylab_bme280_probe(struct i2c_client *client)
 {
 	struct device *dev = &client->dev;
 	struct mylab_bme280 *bme;
+	unsigned int id;
 	int ret;
 
-	/* 1. 本当に BME280 がつながっているか確かめる */
-	ret = i2c_smbus_read_byte_data(client, REG_ID);
-	if (ret < 0)
-		return dev_err_probe(dev, ret, "failed to read chip id\n");
-	if (ret != CHIP_ID_BME280)
-		return dev_err_probe(dev, -ENODEV,
-							 "unexpected chip id 0x%02x\n", ret);
-
-	/* 2. デバイス 1 個分のデータを用意する */
 	bme = devm_kzalloc(dev, sizeof(*bme), GFP_KERNEL);
 	if (!bme)
 		return -ENOMEM;
-	bme->client = client;
 	mutex_init(&bme->lock);
 
-	/* 3. 補正係数は変わらないので、最初に 1 回だけ読む */
+	bme->regmap = devm_regmap_init_i2c(client, &mylab_bme280_regmap_config);
+	if (IS_ERR(bme->regmap))
+		return dev_err_probe(dev, PTR_ERR(bme->regmap),
+							 "failed to init regmap\n");
+
+	ret = regmap_read(bme->regmap, REG_ID, &id);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to read chip id\n");
+	if (id != CHIP_ID_BME280)
+		return dev_err_probe(dev, -ENODEV,
+							 "unexpected chip id 0x%02x\n", id);
+
 	ret = mylab_bme280_read_calib(bme);
 	if (ret)
 		return dev_err_probe(dev, ret, "failed to read calibration\n");
 
-	i2c_set_clientdata(client, bme); /* show から使えるようにする */
+	i2c_set_clientdata(client, bme);
 	dev_info(dev, "probed\n");
 	return 0;
 }
