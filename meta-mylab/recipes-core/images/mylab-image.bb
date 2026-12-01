@@ -1,7 +1,5 @@
 require recipes-core/images/core-image-base.bb
 SUMMARY = "mylab learning image"
-DISTRO_FEATURES:append = " virtualization seccomp"
-
 
 # イメージに含める言語
 IMAGE_LINGUAS = "en-us ja-jp"
