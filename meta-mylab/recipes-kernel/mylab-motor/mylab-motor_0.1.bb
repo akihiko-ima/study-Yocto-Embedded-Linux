@@ -7,6 +7,7 @@ inherit module
 
 SRC_URI = "file://Makefile \
            file://mylab-motor.c \
+           file://mylab-motor.h \
            file://COPYING \
           "
 
@@ -16,3 +17,9 @@ S = "${UNPACKDIR}"
 # "kernel-module-" prefix as required by the oe-core build environment.
 
 RPROVIDES:${PN} += "kernel-module-mylab-motor"
+
+# アプリ（motorctl）が使うヘッダを /usr/include に置く
+do_install:append() {
+    install -d ${D}${includedir}
+    install -m 0644 ${S}/mylab-motor.h ${D}${includedir}/
+}

@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
+#include <linux/fs.h>	   /* file_operations */
 #include <linux/kstrtox.h> /* kstrtouint */
+#include <linux/miscdevice.h>
 #include <linux/mod_devicetable.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/pwm.h> /* devm_pwm_get、pwm_apply_might_sleep */
 #include <linux/sysfs.h>
-#include <linux/time64.h> /* NSEC_PER_USEC */
+#include <linux/time64.h>  /* NSEC_PER_USEC */
+#include <linux/uaccess.h> /* get_user */
+
+#include "mylab-motor.h" /* ioctl の番号 */
 
 #define MAX_ANGLE 180
 #define MIN_PULSE_US 500  /* 0 度のパルス幅 */
@@ -14,6 +19,7 @@
 
 struct mylab_motor
 {
+	struct miscdevice miscdev; /* /dev/motor0 */
 	struct pwm_device *pwm;
 	struct mutex lock;	/* pwm の設定と angle を守る */
 	unsigned int angle; /* 最後に指示した角度 */
@@ -79,10 +85,39 @@ static struct attribute *mylab_motor_attrs[] = {
 	NULL};
 ATTRIBUTE_GROUPS(mylab_motor);
 
+/* ioctl(fd, cmd, arg) で呼ばれる */
+static long mylab_motor_ioctl(struct file *file, unsigned int cmd,
+							  unsigned long arg)
+{
+	/* misc の open が private_data に miscdev を入れてくれている */
+	struct mylab_motor *motor = container_of(file->private_data,
+											 struct mylab_motor, miscdev);
+	u32 angle;
+
+	switch (cmd)
+	{
+	case MYLAB_MOTOR_SET_ANGLE:
+		if (get_user(angle, (__u32 __user *)arg))
+			return -EFAULT;
+		return mylab_motor_set_angle(motor, angle);
+	case MYLAB_MOTOR_STOP:
+		mylab_motor_stop(motor);
+		return 0;
+	default:
+		return -ENOTTY; /* 知らない命令に返す決まりの値 */
+	}
+}
+
+static const struct file_operations mylab_motor_fops = {
+	.owner = THIS_MODULE, /* 開いている間は rmmod させない */
+	.unlocked_ioctl = mylab_motor_ioctl,
+};
+
 static int mylab_motor_probe(struct platform_device *pdev)
 {
 	struct device *dev = &pdev->dev;
 	struct mylab_motor *motor;
+	int ret;
 
 	motor = devm_kzalloc(dev, sizeof(*motor), GFP_KERNEL);
 	if (!motor)
@@ -96,6 +131,15 @@ static int mylab_motor_probe(struct platform_device *pdev)
 							 "failed to get pwm\n");
 
 	platform_set_drvdata(pdev, motor);
+
+	motor->miscdev.minor = MISC_DYNAMIC_MINOR;
+	motor->miscdev.name = "motor0";
+	motor->miscdev.fops = &mylab_motor_fops;
+	motor->miscdev.parent = dev;
+	ret = misc_register(&motor->miscdev); /* 準備が全部済んでから公開 */
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to register motor0\n");
+
 	dev_info(dev, "probed\n");
 	return 0;
 }
@@ -103,7 +147,10 @@ static int mylab_motor_probe(struct platform_device *pdev)
 /* rmmod で呼ばれる */
 static void mylab_motor_remove(struct platform_device *pdev)
 {
-	mylab_motor_stop(platform_get_drvdata(pdev));
+	struct mylab_motor *motor = platform_get_drvdata(pdev);
+
+	misc_deregister(&motor->miscdev); /* 先に入り口を閉じる */
+	mylab_motor_stop(motor);
 }
 
 /* 再起動・電源断の直前に呼ばれる */
@@ -125,6 +172,7 @@ static struct platform_driver mylab_motor_driver = {
 		.name = "mylab-motor",
 		.of_match_table = mylab_motor_of_match,
 		.dev_groups = mylab_motor_groups,
+		.suppress_bind_attrs = true, /* 使用中に sysfs から外させない */
 	},
 };
 module_platform_driver(mylab_motor_driver);

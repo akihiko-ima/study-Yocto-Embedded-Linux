@@ -23,6 +23,7 @@ IMAGE_INSTALL:append = " \
     mylab-led \
     mylab-bme280 \
     mylab-motor \
+    motorctl \
 "
 
 # ==========================================
